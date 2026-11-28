@@ -2,6 +2,15 @@ import { t } from "../i18n";
 export type AiProviderId = "claude" | "codex" | "antigravity" | "opencode" | "grok";
 export type QuotaSource = "claude-code" | "codex-sessions" | "antigravity-local" | "opencode-local" | "grok-cli" | "none";
 export const QUOTA_SOURCE: Record<AiProviderId, QuotaSource> = { claude: "claude-code", codex: "codex-sessions", antigravity: "antigravity-local", opencode: "opencode-local", grok: "grok-cli" };
+/** NOOKDECK_AI_REFRESH_SEC in ms, else 5 minutes. Never under a minute: the hub looks once a minute, and Claude's usage API can answer 429 when asked too often. */
+export function aiRefreshMs(raw = process.env.NOOKDECK_AI_REFRESH_SEC): number {
+  const sec = Number(raw);
+  return Number.isFinite(sec) && sec > 0 ? Math.max(60, sec) * 1000 : 5 * 60_000;
+}
+/** How often a provider's usage is read again. */
+export const LOCAL_REFRESH_MS = aiRefreshMs();
+/** A read counts as due this much early: its stamp lands a few ms after the once-a-minute tick, so an exact comparison waits one more minute. */
+export const TICK_SLACK_MS = 1000;
 /** The tools whose sessions the sessions widget lists. */
 export type SessionTool = "claude" | "codex" | "opencode" | "grok";
 

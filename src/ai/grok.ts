@@ -5,7 +5,7 @@ import { chmod, mkdir, readFile, readdir, rm, stat, writeFile } from "node:fs/pr
 import { dirname, join } from "node:path";
 
 import { t } from "../i18n";
-import { safeHome, clampPercent, windowLabel, type AiSession, type ProviderQuota, type QuotaExtra, type QuotaWindow } from "./types";
+import { safeHome, clampPercent, windowLabel, LOCAL_REFRESH_MS, TICK_SLACK_MS, type AiSession, type ProviderQuota, type QuotaExtra, type QuotaWindow } from "./types";
 import { projectName, sessionState, MAX_SESSIONS } from "./sessions";
 import { SESSION_WINDOW_MS } from "./opencode";
 import { withToolState, type ToolStates } from "./states";
@@ -124,15 +124,14 @@ export async function grokBillingRpc(bin: string, timeoutMs = 15_000, env: Recor
 
 let quotaCache: { at: number; bin: string; q: ProviderQuota } | null = null;
 let inflight: Promise<ProviderQuota> | null = null;
-export const GROK_QUOTA_TTL_MS = 5 * 60_000;
 export const resetGrokQuotaCache = () => { quotaCache = null; inflight = null; };
 
-/** Grok usage via the CLI: cached 5 minutes (also failures, so a broken CLI is not spawned on every poll), one call in flight. */
+/** Grok usage via the CLI: cached as long as the other providers (also failures, so a broken CLI is not spawned on every poll), one call in flight. */
 export function grokQuota(o: { now?: number; timeoutMs?: number; bin?: string | null } = {}): Promise<ProviderQuota> {
   const now = o.now ?? Date.now();
   const bin = o.bin === undefined ? grokPath() : o.bin;
   if (!bin) return Promise.resolve({ id: "grok", name: "Grok", windows: [], error: t("Grok was not found"), updatedAt: now });
-  if (quotaCache && quotaCache.bin === bin && now - quotaCache.at < GROK_QUOTA_TTL_MS) return Promise.resolve(quotaCache.q);
+  if (quotaCache && quotaCache.bin === bin && now - quotaCache.at < LOCAL_REFRESH_MS - TICK_SLACK_MS) return Promise.resolve(quotaCache.q);
   if (inflight) return inflight;
   inflight = (async () => {
     let q: ProviderQuota;

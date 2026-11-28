@@ -11,10 +11,8 @@ import { t } from "../i18n";
 import type { AiProviderId, AiSession, AiSnapshot, ProviderQuota, QuotaAccount, WaitingHint } from "./types";
 
 export * from "./types";
-import { QUOTA_SOURCE } from "./types";
+import { QUOTA_SOURCE, LOCAL_REFRESH_MS, TICK_SLACK_MS } from "./types";
 
-/** The read-only readers (Claude Code's usage API, Codex files, agy) run at most this often. */
-export const LOCAL_REFRESH_MS = 5 * 60_000;
 /** The hub checks whether a refresh is due at most this often. */
 export const QUOTA_REFRESH_MS = 60_000;
 
@@ -102,7 +100,7 @@ const NAMES: Record<AiProviderId, string> = { claude: "Claude", codex: "Codex", 
 /**
  * Keeps the latest quotas and sessions; a refresh reports whether the snapshot changed.
  * Quotas are read-only (no own sign-in): Claude Code's token, Codex's local session files, local Antigravity tools.
- * Each reader runs at most every 5 minutes.
+ * Each reader runs every LOCAL_REFRESH_MS (5 minutes unless NOOKDECK_AI_REFRESH_SEC says otherwise).
  */
 export class AiHub {
   private providers = new Map<AiProviderId, ProviderQuota>();
@@ -125,7 +123,7 @@ export class AiHub {
   }
 
   get quotasStale(): boolean {
-    return this.now() - this.quotaAt >= QUOTA_REFRESH_MS;
+    return this.now() - this.quotaAt >= QUOTA_REFRESH_MS - TICK_SLACK_MS;
   }
 
   private changed(): boolean {
@@ -137,7 +135,8 @@ export class AiHub {
 
   private async localQuota(id: AiProviderId, force = false): Promise<ProviderQuota> {
     const cached = this.local.get(id);
-    if (!force && cached && this.now() - cached.at < LOCAL_REFRESH_MS) return cached.q;
+    if (!force && cached && this.now() - cached.at < LOCAL_REFRESH_MS - TICK_SLACK_MS) return cached.q;
+    const at = this.now(); // stamped when the read starts, so a slow read does not push the next one back
     let q: ProviderQuota;
     try {
       const fn = id === "claude" ? undefined : this.src[id];
@@ -146,7 +145,7 @@ export class AiHub {
       q = { id, name: NAMES[id], windows: cached?.q.windows ?? [], error: String(err?.message ?? err), updatedAt: this.now() };
     }
     q = { ...q, source: QUOTA_SOURCE[id] };
-    this.local.set(id, { q, at: this.now() });
+    this.local.set(id, { q, at });
     return q;
   }
 

@@ -7,7 +7,7 @@ import { fetchCodexQuota, parseLatestRateLimits, toQuotaWindows } from "../src/a
 import { fetchAntigravityQuota, parseAgyUsage } from "../src/ai/antigravity";
 import { claudeNeedsInput, codexNeedsInput, decodeProjectDir, listSessions, projectName, sessionState, summarizeClaudeTail, summarizeCodex } from "../src/ai/sessions";
 import { AiHub } from "../src/ai";
-import { windowLabel } from "../src/ai/types";
+import { aiRefreshMs, windowLabel } from "../src/ai/types";
 
 const tmp = (p: string) => mkdtempSync(join(tmpdir(), p));
 const FUTURE = 4_102_444_800_000; // year 2100
@@ -321,5 +321,27 @@ describe("AiHub", () => {
     const snap = hub.snapshot();
     expect(snap.providers.map((p) => p.id)).toEqual(["claude", "codex", "antigravity", "opencode", "grok"]);
     expect(snap.providers[2]!.error).toContain("agy down");
+  });
+
+  // the server looks once a minute: which minutes does Claude really get read on?
+  const readMinutes = async (readMs: number, early: number) => {
+    let t = 0;
+    const reads: number[] = [];
+    const none = async () => ({ id: "codex" as const, name: "x", windows: [], updatedAt: 0 });
+    const hub = new AiHub({ claude: async () => { reads.push(Math.round(t / 60_000)); t += readMs; return none() as any; }, codex: none, antigravity: none, sessions: async () => [] }, () => t);
+    for (let m = 0; m <= 10; m++) { t = m && m * 60_000 - early; await hub.refreshQuotas(); }
+    return reads;
+  };
+  test("a read that takes time does not push the next one back a minute", async () => {
+    expect(await readMinutes(5_000, 0)).toEqual([0, 5, 10]);
+  });
+  test("a minute tick a few ms early still reads what is due", async () => {
+    expect(await readMinutes(0, 5)).toEqual([0, 5, 10]);
+  });
+  test("NOOKDECK_AI_REFRESH_SEC: at least a minute, anything unusable keeps 5 minutes", () => {
+    expect(aiRefreshMs("120")).toBe(120_000);
+    expect(aiRefreshMs("900")).toBe(900_000);
+    expect(aiRefreshMs("10")).toBe(60_000);
+    for (const raw of ["", "abc", "5m", "0", "-30", "Infinity"]) expect(aiRefreshMs(raw)).toBe(5 * 60_000);
   });
 });

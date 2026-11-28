@@ -541,4 +541,11 @@ done
     expect(starts(d)).toBe(1);
     expect(rs[0]).toBe(rs[1]);
   });
+  test("read again on the tick it is due, not one cache period later", async () => {
+    GK.resetGrokQuotaCache();
+    const { f, d } = fake("ok", { subscription_tier: "Free" });
+    await GK.grokQuota({ now: NOW, bin: f });
+    await GK.grokQuota({ now: NOW + 5 * 60_000 - 5, bin: f });
+    expect(starts(d)).toBe(2);
+  });
 });
