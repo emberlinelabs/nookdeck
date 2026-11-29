@@ -3797,6 +3797,8 @@
 .pd-root .pd-ink-light .pd-wx__g { color: #ffffff !important; }
 .pd-root .pd-ink-dark .pd-qmark, .pd-root .pd-ink-light .pd-qmark { background: transparent; }
 .pd-qt--side { -webkit-flex-direction: row; flex-direction: row; align-items: center; }
+/* tight rows: four windows fit the smallest 2x2 card (170px, about 102px of body) */
+.pd-qt--side .pd-qt__rt { line-height: 1.2; margin-bottom: 3px; }
 .pd-qt__fig { -webkit-flex: none; flex: none; display: -webkit-flex; display: flex; align-items: center; justify-content: center; margin-right: 10px; }
 .pd-qt__list { -webkit-flex: 1; flex: 1; min-width: 0; display: -webkit-flex; display: flex; -webkit-flex-direction: column; flex-direction: column; justify-content: space-around; align-self: stretch; }
 .pd-root .pd-ink-dark .pd-brand { -webkit-filter: brightness(0); filter: brightness(0); }

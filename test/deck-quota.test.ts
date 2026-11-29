@@ -1,5 +1,6 @@
 import { describe, expect, test } from "bun:test";
 import { compactLabel, quotaFigure } from "../web/deck/src/ai-logic";
+import { setLang } from "../web/deck/src/i18n";
 
 const label = (label: string, windowMinutes?: number) => compactLabel({ id: "w", label, usedPercent: 0, windowMinutes });
 
@@ -20,6 +21,18 @@ describe("2x2 quota card", () => {
     expect(label("7 days", 10079)).toBe("7d");
     expect(label("24 hours", 1440)).toBe("24h");
     expect(label("31 days", 44640)).toBe("31d");
+  });
+
+  // "Claude/GPT 7 ngày" does not fit a 172px card: both Claude/GPT rows read "Claude/GPT …"
+  test("the short form is the same in every deck language", () => {
+    try {
+      setLang("vi");
+      expect(label("Claude/GPT · 7 ngày", 10080)).toBe("Claude/GPT 7d");
+      setLang("zh");
+      expect(label("Claude/GPT · 5 小时", 300)).toBe("Claude/GPT 5h");
+    } finally {
+      setLang("en");
+    }
   });
 
   test("a name that is not a window length is left alone", () => {
