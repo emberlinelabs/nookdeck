@@ -114,6 +114,17 @@ describe("http", () => {
     expect((await fetch(`${base}/nope`)).status).toBe(404);
   });
 
+  // `tailscale serve` connects from 127.0.0.1 and keeps the Host the tailnet client chose, so "localhost" proves nothing there
+  test("a proxied request does not pass as this computer", async () => {
+    expect((await fetch(`${base}/api/devices`)).status).toBe(200);
+    for (const header of ["x-forwarded-for", "x-forwarded-host"]) {
+      const headers = { [header]: "100.64.0.9" };
+      expect((await fetch(`${base}/api/devices`, { headers })).status).toBe(403);
+      // routes that let this computer in without a device token ask a proxied caller for one
+      expect((await fetch(`${base}/sounds/0000000000000000`, { headers })).status).toBe(401);
+    }
+  });
+
   test("GET /api/about: version, build, commit, platform; localhost only; no network", async () => {
     const { DECK_BUILD } = await import("../src/assets.gen");
     const a = await (await fetch(`${base}/api/about`)).json() as any;

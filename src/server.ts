@@ -722,11 +722,13 @@ export async function startServer(opts: StartOptions = {}) {
       const html = forbiddenPage(server.port as number, pickLanguage(layout.theme?.language, req.headers.get("accept-language")));
       return new Response(req.method === "HEAD" ? null : html, { status: 403, headers: { "content-type": "text/html; charset=utf-8", "cache-control": "no-store" } });
     };
-    if (!isLocal(server.requestIP(req)?.address)) return refuse("forbidden: localhost only");
+    if (!isLocalPeer(server, req)) return refuse("forbidden: localhost only");
     const why = localRequestError({ port: server.port as number, method: req.method, headers: req.headers, ...kind });
     return why ? refuse(why) : null;
   };
-  const isLocalPeer = (server: Server<WsData>, req: Request) => isLocal(server.requestIP(req)?.address);
+  // A reverse proxy (`tailscale serve`) also connects from 127.0.0.1, and passes on whatever Host its client chose.
+  // shortcut: a proxy that sends no X-Forwarded-* header still looks like this computer; revisit if one is ever used.
+  const isLocalPeer = (server: Server<WsData>, req: Request) => isLocal(server.requestIP(req)?.address) && !req.headers.has("x-forwarded-for") && !req.headers.has("x-forwarded-host");
   /** Phone-facing routes: only names that really are this machine (LAN IP, .local, localhost); other Hosts are rebinding. */
   const guardPhone = async (server: Server<WsData>, req: Request): Promise<Response | null> => {
     const host = await (opts.hostName ?? localHostName)().catch(() => "");
