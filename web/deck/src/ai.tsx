@@ -1,5 +1,6 @@
 import { Rings } from './charts'
 import { t } from './i18n'
+import { compactLabel, quotaFigure } from './ai-logic'
 import { BrandIcon, brandOf } from './brand-icons'
 import { Icon } from './icon'
 import { AnimatedNumber } from './knowns'
@@ -340,12 +341,12 @@ function TallChart(c: ChartIn & { chart: string; narrow: boolean }) {
   }
 
   if (compact && (c.chart === 'auto' || c.chart === 'rings' || c.chart === 'gauge')) {
-    // 2x2: the ring / gauge on the left, every window listed on the right (label, %, bar)
+    // 2x2: every window listed (label, %, bar), with the ring / gauge on the left when quotaFigure keeps it
     const fig = Math.max(52, Math.min(Math.floor(c.w * 0.36), c.h))
     const st = main ? stateOf(pct(main)) : 'ok'
     return (
       <div class="pd-qt pd-qt--side">
-        <div class="pd-qt__fig">
+        {quotaFigure(c.chart, n) ? <div class="pd-qt__fig">
           {c.chart === 'gauge' && main ? (
             <div class="pd-gwrap" data-part="gauge" style={{ width: fig + 'px', height: Math.round(fig * 0.7) + 'px' }}>
               <Gauge value={pct(main)} size={fig} band={st === 'limit' ? 'risk' : st === 'warn' ? 'watch' : 'good'} color={stateColor(pct(main), c.color)} />
@@ -360,12 +361,12 @@ function TallChart(c: ChartIn & { chart: string; narrow: boolean }) {
               center={main ? Math.round(pct(main)) + '%' : '-'}
             />
           )}
-        </div>
+        </div> : null}
         <div class="pd-qt__list">
           {wins.slice(0, 4).map((w) => (
             <div class="pd-qt__med" key={w.id}>
               <div class="pd-qt__rt">
-                <span class="pd-qt__lb">{w.label}</span>
+                <span class="pd-qt__lb">{compactLabel(w)}</span>
                 <b style={{ color: STATE_COLOR[stateOf(pct(w))] || undefined }}>{Math.round(pct(w)) + '%'}</b>
               </div>
               {thinBar(w, 5)}
