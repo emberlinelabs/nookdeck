@@ -1,5 +1,5 @@
 import { describe, expect, test } from "bun:test";
-import { compactLabel, quotaFigure } from "../web/deck/src/ai-logic";
+import { compactLabel, quotaFigure, resetRows } from "../web/deck/src/ai-logic";
 import { setLang } from "../web/deck/src/i18n";
 
 const label = (label: string, windowMinutes?: number) => compactLabel({ id: "w", label, usedPercent: 0, windowMinutes });
@@ -46,5 +46,14 @@ describe("2x2 quota card", () => {
     expect(quotaFigure("auto", 3)).toBe(false);
     expect(quotaFigure("rings", 3)).toBe(true); // a chart the user picked stays
     expect(quotaFigure("gauge", 3)).toBe(true);
+  });
+
+  // adding Fable made three rows, and every "resets in" on the Claude card went away
+  test("rows keep their reset line while there is room, the first rows first", () => {
+    expect(resetRows(104, 2)).toBe(2); // 172px card
+    expect(resetRows(104, 3)).toBe(1); // a third window must not take the 5-hour reset away
+    expect(resetRows(118, 3)).toBe(2); // 186px card: the 5-hour and 7-day resets stay
+    expect(resetRows(118, 4)).toBe(0);
+    expect(resetRows(104, 4)).toBe(0);
   });
 });

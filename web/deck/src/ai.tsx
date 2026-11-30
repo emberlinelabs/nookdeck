@@ -1,6 +1,6 @@
 import { Rings } from './charts'
 import { t } from './i18n'
-import { compactLabel, quotaFigure } from './ai-logic'
+import { compactLabel, quotaFigure, resetRows } from './ai-logic'
 import { BrandIcon, brandOf } from './brand-icons'
 import { Icon } from './icon'
 import { AnimatedNumber } from './knowns'
@@ -314,9 +314,7 @@ function TallChart(c: ChartIn & { chart: string; narrow: boolean }) {
   )
   // squarish tiles (2x2, about 110px of body): resets and status lines only when every window still fits
   const compact = c.h < 200
-  const side = compact && (c.chart === 'auto' || c.chart === 'rings' || c.chart === 'gauge')
-  // a side-list row with its reset line is about 47px; bars and meter rows are taller
-  const rs = (w: AiWindow) => (c.showReset && (!compact || c.h >= n * (side ? 50 : 56)) ? resetText(w.resetsAt) : '')
+  const rs = (w: AiWindow) => (c.showReset && (!compact || c.h >= n * 56) ? resetText(w.resetsAt) : '')
 
   // 1x2: a column of numbers, no room for text beyond the window label
   if (c.narrow) {
@@ -342,10 +340,11 @@ function TallChart(c: ChartIn & { chart: string; narrow: boolean }) {
     )
   }
 
-  if (side) {
+  if (compact && (c.chart === 'auto' || c.chart === 'rings' || c.chart === 'gauge')) {
     // 2x2: every window listed (label, %, bar), with the ring / gauge on the left when quotaFigure keeps it
     const fig = Math.max(52, Math.min(Math.floor(c.w * 0.36), c.h))
     const st = main ? stateOf(pct(main)) : 'ok'
+    const rsSide = (w: AiWindow, k: number) => (c.showReset && k < resetRows(c.h, n) ? resetText(w.resetsAt) : '')
     return (
       <div class="pd-qt pd-qt--side">
         {quotaFigure(c.chart, n) ? <div class="pd-qt__fig">
@@ -365,14 +364,14 @@ function TallChart(c: ChartIn & { chart: string; narrow: boolean }) {
           )}
         </div> : null}
         <div class="pd-qt__list">
-          {wins.slice(0, 4).map((w) => (
+          {wins.slice(0, 4).map((w, k) => (
             <div class="pd-qt__med" key={w.id}>
               <div class="pd-qt__rt">
                 <span class="pd-qt__lb">{compactLabel(w)}</span>
                 <b style={{ color: STATE_COLOR[stateOf(pct(w))] || undefined }}>{Math.round(pct(w)) + '%'}</b>
               </div>
               {thinBar(w, 5)}
-              {rs(w) ? <div class="pd-um__r">{rs(w)}</div> : null}
+              {rsSide(w, k) ? <div class="pd-um__r">{rsSide(w, k)}</div> : null}
             </div>
           ))}
         </div>
