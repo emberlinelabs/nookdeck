@@ -344,7 +344,7 @@ function TallChart(c: ChartIn & { chart: string; narrow: boolean }) {
     // 2x2: every window listed (label, %, bar), with the ring / gauge on the left when quotaFigure keeps it
     const fig = Math.max(52, Math.min(Math.floor(c.w * 0.36), c.h))
     const st = main ? stateOf(pct(main)) : 'ok'
-    const rsSide = (w: AiWindow, k: number) => (c.showReset && k < resetRows(c.h, n) ? resetText(w.resetsAt) : '')
+    const withReset = c.showReset ? resetRows(wins, c.h) : []
     return (
       <div class="pd-qt pd-qt--side">
         {quotaFigure(c.chart, n) ? <div class="pd-qt__fig">
@@ -364,14 +364,14 @@ function TallChart(c: ChartIn & { chart: string; narrow: boolean }) {
           )}
         </div> : null}
         <div class="pd-qt__list">
-          {wins.slice(0, 4).map((w, k) => (
+          {wins.slice(0, 4).map((w) => (
             <div class="pd-qt__med" key={w.id}>
               <div class="pd-qt__rt">
                 <span class="pd-qt__lb">{compactLabel(w)}</span>
                 <b style={{ color: STATE_COLOR[stateOf(pct(w))] || undefined }}>{Math.round(pct(w)) + '%'}</b>
               </div>
               {thinBar(w, 5)}
-              {rsSide(w, k) ? <div class="pd-um__r">{rsSide(w, k)}</div> : null}
+              {withReset.indexOf(w) >= 0 ? <div class="pd-um__r">{resetText(w.resetsAt)}</div> : null}
             </div>
           ))}
         </div>
