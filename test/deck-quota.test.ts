@@ -49,11 +49,21 @@ describe("2x2 quota card", () => {
   });
 
   // adding Fable made three rows, and every "resets in" on the Claude card went away
+  // one entry per window: true when it has a reset time; the result lists the rows that show their "resets in"
+  const shown = (height: number, ...timed: boolean[]) =>
+    resetRows(timed.map((has, i) => ({ id: String(i), label: "w", usedPercent: 0, ...(has ? { resetsAt: 1_800_000_000_000 } : {}) })), height).map((w) => w.id);
+
   test("rows keep their reset line while there is room, the first rows first", () => {
-    expect(resetRows(104, 2)).toBe(2); // 172px card
-    expect(resetRows(104, 3)).toBe(1); // a third window must not take the 5-hour reset away
-    expect(resetRows(118, 3)).toBe(2); // 186px card: the 5-hour and 7-day resets stay
-    expect(resetRows(118, 4)).toBe(0);
-    expect(resetRows(104, 4)).toBe(0);
+    expect(shown(104, true, true)).toEqual(["0", "1"]); // 172px card
+    expect(shown(104, true, true, true)).toEqual(["0"]); // a third window must not take the 5-hour reset away
+    expect(shown(118, true, true, true)).toEqual(["0", "1"]); // 186px card: the 5-hour and 7-day resets stay
+    expect(shown(118, true, true, true, true)).toEqual([]);
+    expect(shown(104, true, true, true, true)).toEqual([]);
+  });
+
+  // an idle 5-hour window has no reset time
+  test("a window without a reset time takes no room from the others", () => {
+    expect(shown(104, false, true, true)).toEqual(["1"]);
+    expect(shown(118, false, true, true)).toEqual(["1", "2"]);
   });
 });
