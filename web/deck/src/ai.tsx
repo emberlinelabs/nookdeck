@@ -314,7 +314,9 @@ function TallChart(c: ChartIn & { chart: string; narrow: boolean }) {
   )
   // squarish tiles (2x2, about 110px of body): resets and status lines only when every window still fits
   const compact = c.h < 200
-  const rs = (w: AiWindow) => (c.showReset && (!compact || c.h >= n * 56) ? resetText(w.resetsAt) : '')
+  const side = compact && (c.chart === 'auto' || c.chart === 'rings' || c.chart === 'gauge')
+  // a side-list row with its reset line is about 47px; bars and meter rows are taller
+  const rs = (w: AiWindow) => (c.showReset && (!compact || c.h >= n * (side ? 50 : 56)) ? resetText(w.resetsAt) : '')
 
   // 1x2: a column of numbers, no room for text beyond the window label
   if (c.narrow) {
@@ -340,7 +342,7 @@ function TallChart(c: ChartIn & { chart: string; narrow: boolean }) {
     )
   }
 
-  if (compact && (c.chart === 'auto' || c.chart === 'rings' || c.chart === 'gauge')) {
+  if (side) {
     // 2x2: every window listed (label, %, bar), with the ring / gauge on the left when quotaFigure keeps it
     const fig = Math.max(52, Math.min(Math.floor(c.w * 0.36), c.h))
     const st = main ? stateOf(pct(main)) : 'ok'
