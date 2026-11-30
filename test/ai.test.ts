@@ -51,6 +51,26 @@ describe("claude quota", () => {
     expect(w[2]!.resetsAt).toBeUndefined();
   });
 
+  // the shape the usage API sends today: a model's own weekly limit (Fable) has no seven_day_* key
+  test("parseUsage reads a model's weekly limit from limits[], once", () => {
+    const scoped = (display_name: string, percent: number) => ({ kind: "weekly_scoped", percent, resets_at: "2026-12-01T19:59:59Z", scope: { model: { id: null, display_name }, surface: null } });
+    const w = parseUsage({
+      five_hour: null,
+      seven_day: { utilization: 50 },
+      seven_day_sonnet: { utilization: 7 },
+      seven_day_breakdown: { rows: [] },
+      limits: [{ kind: "weekly_all", percent: 50, scope: null }, scoped("Fable", 3), scoped("Sonnet", 7), scoped("Opus 5", 1), { kind: "weekly_scoped", percent: 9, scope: null }, null],
+    });
+    expect(w.map((x) => [x.id, x.label, x.usedPercent])).toEqual([
+      ["seven_day", "7 days", 50],
+      ["seven_day_sonnet", "7 days · Sonnet", 7],
+      ["seven_day_fable", "7 days · Fable", 3],
+      ["seven_day_opus_5", "7 days · Opus 5", 1], // an id the layout accepts when the window is picked
+    ]);
+    expect(w[2]!.resetsAt).toBe(Date.parse("2026-12-01T19:59:59Z"));
+    expect(w[2]!.windowMinutes).toBe(10080);
+  });
+
   test("read-only: expired tokens are skipped, a 401 backs the token off for 30 min by fingerprint, nothing is refreshed or stored", async () => {
     const calls: string[] = [];
     const net = async (url: string, init: any) => { calls.push(`${init.method ?? "GET"} ${url}`); return new Response("no", { status: 401 }); };

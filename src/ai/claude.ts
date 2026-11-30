@@ -113,8 +113,7 @@ export function parseUsage(body: any): QuotaWindow[] {
   const out: QuotaWindow[] = [];
   if (!body || typeof body !== "object") return out;
   const seen = new Set<string>();
-  const add = (key: string, label: string, minutes: number) => {
-    const w = body[key];
+  const add = (key: string, label: string, minutes: number, w = body[key]) => {
     const used = w?.utilization ?? w?.used_percent;
     if (!w || typeof used !== "number" || !Number.isFinite(used)) return;
     seen.add(key);
@@ -124,6 +123,13 @@ export function parseUsage(body: any): QuotaWindow[] {
   for (const d of WINDOW_DEFS) add(d.key, t(d.label), d.minutes);
   for (const key of Object.keys(body)) {
     if (!seen.has(key) && /^seven_day_/.test(key)) add(key, t("7 days · {name}", { name: key.slice(10) }), 10080);
+  }
+  // one model's weekly limit (Fable) may have no seven_day_* key and be listed only here
+  for (const l of Array.isArray(body.limits) ? body.limits : []) {
+    const name = l?.scope?.model?.display_name;
+    if (l?.kind !== "weekly_scoped" || typeof name !== "string" || !name) continue;
+    const key = `seven_day_${name.toLowerCase().replace(/\W+/g, "_")}`;
+    if (!seen.has(key)) add(key, t("7 days · {name}", { name }), 10080, { utilization: l.percent, resets_at: l.resets_at });
   }
   return out;
 }
